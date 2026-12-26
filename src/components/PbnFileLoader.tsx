@@ -73,6 +73,14 @@ function toHex(raw: string): string {
     : v);
 }
 
+// ─── Predefined colors ────────────────────────────────────────────────────────
+
+// PBN files may use these without defining them.
+const PREDEFINED_COLORS: PbnColor[] = [
+  { name: "black", value: "#000000" },
+  { name: "white", value: "#ffffff" },
+];
+
 // ─── Parser ───────────────────────────────────────────────────────────────────
 
 function parsePbn(xmlText: string): NonogramData {
@@ -168,15 +176,31 @@ function parsePbn(xmlText: string): NonogramData {
   const findClue = (type: string) =>
     rawClues.find((cl) => attrsOf(cl as unknown)["type"] === type)!;
 
+  const backgroundColor =
+    pAttrs["backgroundcolor"] || textOf(p["backgroundcolor"]) || "white";
+  const rows = parseClueLines(findClue("rows"));
+  const columns = parseClueLines(findClue("columns"));
+
+  // Every color the puzzle uses must be in the palette, or it can't be solved.
+  const usedColors = new Set([
+    backgroundColor,
+    ...[...rows, ...columns].flat().map((count) => count.color),
+  ]);
+  for (const name of usedColors) {
+    if (colors.some((color) => color.name === name)) continue;
+    const predefined = PREDEFINED_COLORS.find((color) => color.name === name);
+    if (!predefined) {
+      throw new Error(`Puzzle "${puzzleLabel}" uses the color "${name}" without defining it.`);
+    }
+    colors.push(predefined);
+  }
+
   return {
     author: textOf(p["author"]) || setAuthor,
     copyright: textOf(p["copyright"]) || setCopyright,
     colors,
-    backgroundColor: textOf(p["backgroundcolor"]) || "white",
-    clues: {
-      rows: parseClueLines(findClue("rows")),
-      columns: parseClueLines(findClue("columns")),
-    },
+    backgroundColor,
+    clues: { rows, columns },
   };
 }
 

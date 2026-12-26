@@ -23,6 +23,7 @@ export default function Nonogram({ puzzle }: Props) {
     const [solved, setSolved] = useState(false);
     const [solving, setSolving] = useState(false);
     const [solveProgress, setSolveProgress] = useState<{ filled: number; total: number } | null>(null);
+    const [solveError, setSolveError] = useState<string | null>(null);
     const workerRef = useRef<Worker | null>(null);
 
     const background = useMemo(() => colors.find(color => color.name === backgroundColor)!, [colors, backgroundColor]);
@@ -33,6 +34,7 @@ export default function Nonogram({ puzzle }: Props) {
             () => Array(columns.length).fill(null),
         );
         setSolved(false);
+        setSolveError(null);
         setGrid(blankGrid);
         setRowsPossible(Array(rows.length).fill(true));
         setColumnsPossible(Array(columns.length).fill(true));
@@ -123,6 +125,7 @@ export default function Nonogram({ puzzle }: Props) {
         workerRef.current?.terminate();
 
         setSolving(true);
+        setSolveError(null);
         setSolveProgress({ filled: 0, total: rows.length * columns.length });
 
         const worker = new Worker(new URL("../workers/nonogramSolver.worker.ts", import.meta.url));
@@ -145,6 +148,7 @@ export default function Nonogram({ puzzle }: Props) {
                 workerRef.current = null;
             } else {
                 // impossible
+                setSolveError("This puzzle has no solution.");
                 setSolving(false);
                 setSolveProgress(null);
                 worker.terminate();
@@ -153,6 +157,7 @@ export default function Nonogram({ puzzle }: Props) {
         };
 
         worker.onerror = () => {
+            setSolveError("The solver stopped unexpectedly. Please try again.");
             setSolving(false);
             setSolveProgress(null);
             worker.terminate();
@@ -221,6 +226,7 @@ export default function Nonogram({ puzzle }: Props) {
             <p className="text-black">{copyright}</p>
             {!solved && (
                 <>
+                    {solveError && <p role="alert" className="text-red-700">{solveError}</p>}
                     {solving ? (
                         <div className="flex items-center gap-3">
                             <div className="bg-white border border-black text-black px-4 py-1 rounded-full flex justify-center items-center w-24">
